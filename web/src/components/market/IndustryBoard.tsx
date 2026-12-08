@@ -19,6 +19,7 @@
  */
 
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../../lib/api";
@@ -26,6 +27,7 @@ import type { BoardMarket, EtfRow, MineBoard, UsEtfBoard, UsEtfDetail } from "..
 import { fixed, moveClass, signed } from "../../lib/format";
 import { usePersistentState } from "../../lib/usePersistentState";
 import { hoverIndex } from "../../lib/hoverIndex";
+import { crossings, inZone, LOOKBACKS, movers, place, zoneOf, ZONES, type Lookback, type Placed } from "../../lib/heatZones";
 
 const MINE = "我的指数";
 
@@ -60,6 +62,7 @@ export function IndustryBoard({ d, mine, mineLoading, mineError, market }: {
 }) {
   const [picked, setGroup] = usePersistentState<string>(`assrs.board.group.${market}`, "全部");
   const [sort, setSort] = usePersistentState<SortKey>("assrs.etf.sort", "group");
+  const [view, setView] = usePersistentState<"table" | "zones">("assrs.board.view", "table");
   const [open, setOpen] = useState<string | null>(null);
   // The table scrolls sideways on narrow screens; the opened detail is pinned
   // to the visible width so its charts are never half off-screen.
@@ -114,15 +117,28 @@ export function IndustryBoard({ d, mine, mineLoading, mineError, market }: {
               className={`h-6 px-2.5 rounded text-[12px] ${group === g ? "bg-panel shadow-sm font-semibold" : "text-ink-mute hover:text-ink"}`}>{g}</button>
           ))}
         </div>
-        <label className="label flex items-center gap-1 ml-auto">排序
-          <select value={sort} onChange={(e) => setSort(e.target.value as SortKey)}
-            className="h-7 px-1.5 rounded-md bg-sunken text-[12px] outline-none">
-            {SORTS.map((s) => <option key={s.v} value={s.v}>{s.label}</option>)}
-          </select>
-        </label>
+        <div className="flex rounded-md bg-sunken p-0.5 ml-auto" role="group" aria-label="显示方式">
+          {([["table", "表格"], ["zones", "冷热分区"]] as const).map(([v, label]) => (
+            <button key={v} onClick={() => setView(v)} aria-pressed={view === v}
+              className={`h-6 px-2.5 rounded text-[12px] ${view === v ? "bg-panel shadow-sm font-semibold" : "text-ink-mute hover:text-ink"}`}>{label}</button>
+          ))}
+        </div>
+        {view === "table" && (
+          <label className="label flex items-center gap-1">排序
+            <select value={sort} onChange={(e) => setSort(e.target.value as SortKey)}
+              className="h-7 px-1.5 rounded-md bg-sunken text-[12px] outline-none">
+              {SORTS.map((s) => <option key={s.v} value={s.v}>{s.label}</option>)}
+            </select>
+          </label>
+        )}
       </div>
 
-      <div ref={scroller} className="overflow-x-auto">
+      {view === "zones" && (
+        <HeatZones rows={rows} market={market} open={open}
+          onToggle={(t) => setOpen(open === t ? null : t)} />
+      )}
+
+      <div ref={scroller} className={`overflow-x-auto ${view === "zones" ? "hidden" : ""}`}>
         <table className="w-full min-w-[1080px] text-[12.5px] tnum">
           <thead>
             <tr className="label text-left">
@@ -162,6 +178,195 @@ export function IndustryBoard({ d, mine, mineLoading, mineError, market }: {
       </p>
     </div>
     </Tone.Provider>
+  );
+}
+
+/**
+ * 冷热分区 — the board's indexes in the four bands each one's own chart
+ * draws, coldest on the left, with where each stood a while ago. Which
+ * areas are heating up and which have gone cold, at a glance.
+ */
+function HeatZones({ rows, market, open, onToggle }: {
+  rows: EtfRow[]; market: BoardMarket; open: string | null; onToggle: (ticker: string) => void;
+}) {
+  const [lookback, setLookback] = usePersistentState<Lookback>("assrs.board.zones.then", "1m");
+  const { placed, unranked } = useMemo(() => place(rows, lookback), [rows, lookback]);
+  const mv = useMemo(() => movers(placed), [placed]);
+  const cx = crossings(placed);
+  const thenLabel = LOOKBACKS.find((l) => l.id === lookback)!.label;
+  const hasThen = placed.some((p) => p.thenRank != null);
+  const picked = rows.find((r) => r.ticker === open) ?? null;
+  // Its chart opens over the zones, not under them: four stacked columns on
+  // a phone put "under" some 4,000px below the card that was tapped.
+  useEffect(() => {
+    if (!picked) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onToggle(picked.ticker); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [picked?.ticker]);     // eslint-disable-line react-hooks/exhaustive-deps
+
+  return (
+    <div className="flex flex-col gap-2.5">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+        <span className="label">和</span>
+        <div className="flex rounded-md bg-sunken p-0.5" role="group" aria-label="和多久以前比">
+          {LOOKBACKS.map((l) => (
+            <button key={l.id} onClick={() => setLookback(l.id)} aria-pressed={lookback === l.id}
+              className={`h-6 px-2.5 rounded text-[12px] ${lookback === l.id ? "bg-panel shadow-sm font-semibold" : "text-ink-mute hover:text-ink"}`}>{l.label}</button>
+          ))}
+        </div>
+        <span className="label">比</span>
+        {hasThen && (
+          <span className="text-[12.5px]">
+            {placed.length} 个里 <b>{cx.hotter}</b> 个升了档、<b>{cx.colder}</b> 个降了档
+          </span>
+        )}
+      </div>
+
+      <div className="grid gap-2 md:grid-cols-2 xl:grid-cols-4 items-start">
+        {ZONES.map((z) => {
+          const list = inZone(placed, z.id);
+          return (
+            <div key={z.id} className="rounded-xl bg-sunken p-2 flex flex-col gap-1.5 min-w-0"
+              style={{ borderTop: `3px solid ${z.color}` }}>
+              <div className="flex items-baseline gap-2 px-0.5">
+                <span className="text-[13.5px] font-semibold" style={{ color: z.color }}>{z.label}</span>
+                <span className="label">{z.line} · {z.range}</span>
+                <span className="ml-auto text-[13px] font-semibold tnum">{list.length}</span>
+              </div>
+              {list.length === 0 && <p className="label px-0.5 py-2">现在没有。</p>}
+              {/* Two across while the column is wide (two columns of zones),
+                  one when all four zones sit side by side. */}
+              <div className="grid gap-1.5 sm:grid-cols-2 xl:grid-cols-1">
+                {list.map((p) => (
+                  <ZoneChip key={p.row.ticker} p={p} thenLabel={thenLabel} on={open === p.row.ticker}
+                    onClick={() => onToggle(p.row.ticker)} />
+                ))}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {(mv.up.length > 0 || mv.down.length > 0) && (
+        <div className="grid gap-2 md:grid-cols-2">
+          <MoverList title={`升温最快（比 ${thenLabel}）`} list={mv.up} onPick={onToggle} />
+          <MoverList title={`降温最快（比 ${thenLabel}）`} list={mv.down} onPick={onToggle} />
+        </div>
+      )}
+
+      {unranked.length > 0 && (
+        <p className="label leading-snug">
+          历史不足 2 年、不分区：{unranked.map((r) => r.name).join("、")}。
+        </p>
+      )}
+
+      {picked && createPortal(
+        <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label={`${picked.name} 走势`}>
+          <div onClick={() => onToggle(picked.ticker)} className="absolute inset-0 bg-black/30" />
+          <div className="absolute inset-x-2 top-[calc(60px+env(safe-area-inset-top))] mx-auto max-w-[1100px]
+            max-h-[calc(100dvh-76px-env(safe-area-inset-top))] overflow-y-auto overscroll-contain
+            rounded-xl bg-panel shadow-xl border border-line p-3">
+            <div className="flex items-center gap-2">
+              <span className="text-[14px] font-semibold">{picked.name}</span>
+              {isTicker(picked.ticker) && <span className="font-mono text-[11.5px] text-ink-mute">{picked.ticker}</span>}
+              <StretchBadge rank={picked.stretch_rank} />
+              <button onClick={() => onToggle(picked.ticker)} aria-label="关闭走势" autoFocus
+                className="ml-auto w-9 h-9 -mr-1 grid place-items-center rounded-lg text-ink-mute
+                  hover:bg-elevated text-[20px] leading-none">×</button>
+            </div>
+            <Detail r={picked} market={market} />
+          </div>
+        </div>,
+        document.body,
+      )}
+
+      <p className="label leading-snug">
+        分区看的是每个{market === "US" ? " ETF" : "指数"}今天离 200 日线的距离，在<b>它自己</b>历史里的分位 —— 就是点开后右边那张图上的三条线：
+        蓝线（10 分位）、灰线（中位）、橙线（90 分位）。所以「极冷」是相对它自己冷，不是相对别人。
+        圆点是现在，空心圈是 {thenLabel}，两者用的是同一把尺子（今天的全部历史）。点任一个看它的走势。
+      </p>
+    </div>
+  );
+}
+
+function ZoneChip({ p, thenLabel, on, onClick }: { p: Placed; thenLabel: string; on: boolean; onClick: () => void }) {
+  const { red } = useTone();
+  const r = p.row;
+  const zone = ZONES.find((z) => z.id === p.zone)!;
+  const moved = p.delta != null && p.delta !== 0;
+  return (
+    <button onClick={onClick} aria-pressed={on}
+      title={p.thenRank != null ? `${thenLabel} ${p.thenRank} 分位，现在 ${p.rank} 分位` : undefined}
+      className={`w-full text-left rounded-lg px-2 py-1.5 flex flex-col gap-1 bg-panel ${
+        on ? "ring-2 ring-cyan" : "hover:ring-1 hover:ring-line-bright"}`}>
+      <div className="flex items-baseline gap-1.5 min-w-0">
+        <span className="text-[12.5px] font-semibold truncate">{r.name}</span>
+        {r.index_id != null ? <span className="label shrink-0">自建</span>
+          : isTicker(r.ticker) && <span className="font-mono text-[11px] text-ink-mute shrink-0">{r.ticker}</span>}
+        <span className="ml-auto shrink-0 text-[11.5px] tnum font-semibold" style={{ color: zone.color }}>
+          {p.rank} 分位
+        </span>
+      </div>
+      <ZoneTrack rank={p.rank} then={p.thenRank} />
+      <div className="flex items-baseline gap-2 text-[11.5px] tnum">
+        <span className="label">离 200 日线</span>
+        <span className={moveClass(r.d200, red)}>{signed(r.d200, 1, "%")}</span>
+        {moved && (
+          <span className="ml-auto text-ink-dim">
+            {p.delta! > 0 ? "▲" : "▼"} {Math.abs(p.delta!)}
+            {p.steps !== 0 && p.thenZone && (
+              <span className="ml-1 px-1 rounded bg-sunken">
+                自{ZONES.find((z) => z.id === p.thenZone)!.label}
+              </span>
+            )}
+          </span>
+        )}
+      </div>
+    </button>
+  );
+}
+
+/** 0–100 with the three lines; a dot where it is, a ring where it was. */
+function ZoneTrack({ rank, then }: { rank: number; then: number | null }) {
+  const zone = ZONES.find((z) => z.id === zoneOf(rank))!;
+  const at = (v: number) => `${Math.max(1, Math.min(99, v))}%`;
+  return (
+    <span className="relative block h-2 rounded-full overflow-visible" aria-hidden
+      style={{ background: "linear-gradient(to right, #0062cc33 0 10%, #5b8fc71f 10% 50%, #c98a4b1f 50% 90%, #b4530933 90% 100%)" }}>
+      {[10, 50, 90].map((v) => (
+        <span key={v} className="absolute top-0 bottom-0 w-px bg-line-bright" style={{ left: `${v}%` }} />
+      ))}
+      {then != null && then !== rank && (
+        <>
+          <span className="absolute top-1/2 h-px bg-ink-mute"
+            style={{ left: at(Math.min(then, rank)), width: `${Math.abs(rank - then)}%` }} />
+          <span className="absolute top-1/2 w-2 h-2 rounded-full border border-ink-mute bg-panel -translate-x-1/2 -translate-y-1/2"
+            style={{ left: at(then) }} />
+        </>
+      )}
+      <span className="absolute top-1/2 w-2.5 h-2.5 rounded-full -translate-x-1/2 -translate-y-1/2 ring-2 ring-[var(--color-panel)]"
+        style={{ left: at(rank), background: zone.color }} />
+    </span>
+  );
+}
+
+function MoverList({ title, list, onPick }: { title: string; list: Placed[]; onPick: (ticker: string) => void }) {
+  return (
+    <div className="rounded-lg bg-sunken p-2 flex flex-col gap-1">
+      <span className="text-[12.5px] font-semibold">{title}</span>
+      {list.length === 0 && <span className="label">没有。</span>}
+      {list.map((p) => (
+        <button key={p.row.ticker} onClick={() => onPick(p.row.ticker)}
+          className="flex items-baseline gap-2 text-left text-[12px] hover:text-cyan">
+          <span className="truncate">{p.row.name}</span>
+          <span className="ml-auto shrink-0 tnum text-ink-dim">
+            {p.thenRank} → <b>{p.rank}</b> 分位
+            <span className="ml-1.5">{p.delta! > 0 ? "▲" : "▼"} {Math.abs(p.delta!)}</span>
+          </span>
+        </button>
+      ))}
+    </div>
   );
 }
 

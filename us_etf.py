@@ -80,6 +80,8 @@ MIN_BARS = 220         # enough for a 200-day average and some slope
 #: in a rally has only ever been far above its average, and would read
 #: "0th percentile, washed out" while 3% below it.
 MIN_RANK_DAYS = 500
+#: Sessions back for "where it stood then", on the 冷热分区 view.
+THEN = {"1w": 5, "1m": 21, "3m": 63}
 
 
 def _f(v, nd=2):
@@ -190,6 +192,16 @@ def row(t: str, close: pd.Series, bench: pd.Series | None, *, name: str | None =
     hist = dist.dropna()
     pct_rank = float((hist < d200).mean() * 100) if len(hist) >= MIN_RANK_DAYS else None
 
+    # Where it stood a week, a month and three months ago, on the SAME
+    # history as today's rank — so "it was below the blue line a month ago"
+    # is read off the lines the detail chart draws now, and a move between
+    # zones is the index moving, not its yardstick.
+    def then(k):
+        if pct_rank is None or len(dist) <= k or pd.isna(dist.iloc[-1 - k]):
+            return None
+        v = float(dist.iloc[-1 - k])
+        return {"rank": _f(float((hist < v).mean() * 100), 0), "d200": _f(v, 1)}
+
     r = close.pct_change()
     vol20 = float(r.tail(20).std() * math.sqrt(252) * 100)
     vol_hist = (r.rolling(20).std() * math.sqrt(252) * 100).dropna().tail(756)
@@ -228,6 +240,7 @@ def row(t: str, close: pd.Series, bench: pd.Series | None, *, name: str | None =
         "hi52": _f(hi, 2), "lo52": _f(lo, 2),
         "from_high": _f(_pct(last, hi), 1), "range_pos": _f((last - lo) / (hi - lo), 3) if hi > lo else None,
         "stretch_rank": _f(pct_rank, 0), "history_years": _f(len(close) / 252, 1),
+        "stretch_then": {k: then(n) for k, n in THEN.items()},
         "vol20": _f(vol20, 1), "vol_rank": _f(vol_rank, 0),
         "rs_3m": rs, "after": after,
         "spark": [_f(v, 2) for v in weekly.to_numpy()],

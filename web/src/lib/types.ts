@@ -2150,6 +2150,11 @@ export type EtfRow = {
   hi52: number | null; lo52: number | null; from_high: number | null; range_pos: number | null;
   /** Where today's distance from the 200-day sits in the ETF's own history, 0–100. */
   stretch_rank: number | null; history_years: number | null;
+  /**
+   * The same reading a week, a month and three months ago, ranked on the
+   * same history as today's. Absent from an API older than the page.
+   */
+  stretch_then?: Partial<Record<"1w" | "1m" | "3m", { rank: number | null; d200: number | null } | null>>;
   vol20: number | null; vol_rank: number | null; rs_3m: number | null;
   after: EtfAfter | null;
   spark: (number | null)[]; spark_ma200: (number | null)[];

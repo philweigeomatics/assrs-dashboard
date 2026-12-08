@@ -213,3 +213,23 @@ def test_a_young_series_gets_no_stretch_percentile():
 def test_conclusions_name_an_index_and_ticker_an_etf():
     assert U._label({"ticker": "URA", "name": "铀"}) == "URA"
     assert U._label({"ticker": "399967.SZ", "name": "军工"}) == "军工"
+
+
+# ── where it stood then (冷热分区) ───────────────────────────────────────────
+def test_then_is_ranked_on_the_same_history_as_today():
+    """A month ago flat on its average, today 30% above: the rank then is its middle, now its top."""
+    s = walk(3, vol=0.008, drift=0.0)
+    s.iloc[-30:] = s.iloc[-31] * np.linspace(1.0, 1.3, 30)
+    r = U.row("XLU", s, None)
+    then, now = r["stretch_then"]["3m"], r["stretch_rank"]
+    assert then["rank"] < now and now >= 95
+    # The same yardstick: the past distance ranked against the whole history, today included.
+    dist = U.stretch_history(s).dropna()
+    want = round(float((dist < dist.iloc[-1 - U.THEN["3m"]]).mean() * 100))
+    assert then["rank"] == want and then["d200"] == round(float(dist.iloc[-1 - U.THEN["3m"]]), 1)
+    assert set(r["stretch_then"]) == {"1w", "1m", "3m"}
+
+
+def test_a_young_series_has_no_then_either():
+    r = U.row("IDX1", walk(5, n=450, drift=0.003), None, name="光模块", group=U.MINE)
+    assert r["stretch_then"] == {"1w": None, "1m": None, "3m": None}
