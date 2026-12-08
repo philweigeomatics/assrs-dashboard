@@ -18,6 +18,7 @@ import type { IndexCompare as Compare, IndexLive } from "../../lib/types";
 import { fixed, moveClass, signed } from "../../lib/format";
 import { usePersistentState } from "../../lib/usePersistentState";
 import { useIndexLive } from "../../lib/indexLive";
+import { hoverIndex } from "../../lib/hoverIndex";
 
 const PALETTE = ["#0062cc", "#ff9500", "#8e44ad", "#16a085", "#b45309", "#d63384", "#5b6770", "#2e86de", "#6c8e00", "#c0392b"];
 type Range = "today" | "1m" | "3m" | "ytd" | "1y" | "all";
@@ -165,7 +166,7 @@ function Chart({ xs, lines, hidden, toggle, note }: {
         <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-[300px]" preserveAspectRatio="none"
           onMouseMove={(e) => {
             const r = (e.currentTarget as SVGSVGElement).getBoundingClientRect();
-            setHover(Math.max(0, Math.min(n - 1, Math.round(((e.clientX - r.left) / r.width) * (n - 1)))));
+            setHover(hoverIndex(e.clientX, r, n));
           }}
           onMouseLeave={() => setHover(null)}>
           <line x1={0} x2={W} y1={y(100)} y2={y(100)} stroke="var(--color-line-bright)" strokeDasharray="4 4" vectorEffect="non-scaling-stroke" />

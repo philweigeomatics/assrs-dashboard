@@ -20,6 +20,7 @@ import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { QtHolding, QtPriceHistory } from "../../lib/types";
 import type { ActivityRow, PendingDividend } from "../../lib/lots";
 import { fixed, signed } from "../../lib/format";
+import { hoverFraction } from "../../lib/hoverIndex";
 
 const H = 300;
 const M = { l: 6, r: 74, t: 14, b: 46 };
@@ -135,7 +136,7 @@ export function HoldingChart({ px, rows, h, pending, today }: {
   // ── hover ──
   const onMove = (e: React.MouseEvent<SVGRectElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
-    const at = x0 + (e.clientX - r.left) / r.width * (x1 - x0);
+    const at = x0 + hoverFraction(e.clientX, r) * (x1 - x0);
     let a = 0, b = closes.length - 1;
     while (b - a > 1) {
       const m = (a + b) >> 1;

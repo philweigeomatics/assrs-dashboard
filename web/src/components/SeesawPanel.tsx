@@ -18,6 +18,7 @@ import { fixed, signed } from "../lib/format";
 import { usePersistentState } from "../lib/usePersistentState";
 import { cellFill } from "../lib/season";
 import { NEG, POS, corr, corrFill, corrInk, opposite, rollingCorr } from "../lib/seesaw";
+import { hoverIndex } from "../lib/hoverIndex";
 
 type Res = "daily" | "weekly";
 type Basis = "resid" | "raw";
@@ -337,7 +338,7 @@ function Rolling({ dates, roll, res, raw, sig, unit }: {
         onMouseMove={(e) => {
           const rect = box.current?.getBoundingClientRect();
           if (!rect) return;
-          setHover(Math.max(0, Math.min(dates.length - 1, Math.round(((e.clientX - rect.left) / rect.width) * (dates.length - 1)))));
+          setHover(hoverIndex(e.clientX, rect, dates.length));
         }}
         onMouseLeave={() => setHover(null)}>
         <svg viewBox={`0 0 ${VW} ${H}`} preserveAspectRatio="none" className="absolute inset-0 w-full h-full" role="img"

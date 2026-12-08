@@ -15,6 +15,7 @@ import type { IndustryTrack as Track, StockRef } from "../../lib/types";
 import { signed } from "../../lib/format";
 import { usePersistentState } from "../../lib/usePersistentState";
 import type { Market } from "./Optimiser";
+import { hoverIndex } from "../../lib/hoverIndex";
 
 /** Mirrors industry_track.INDUSTRIES; the server refuses anything else. */
 const INDUSTRIES: Record<Market, { code: string; label: string }[]> = {
@@ -321,8 +322,7 @@ function Chart({ d, mode, from, to, hover, setHover, name }: {
 
   const onMove = (e: React.PointerEvent<HTMLDivElement>) => {
     const rect = box.current!.getBoundingClientRect();
-    const k = Math.round(((e.clientX - rect.left) / rect.width) * (n - 1));
-    setHover(Math.max(0, Math.min(n - 1, k)));
+    setHover(hoverIndex(e.clientX, rect, n));
   };
 
   const k = hover;

@@ -12,6 +12,7 @@
 import { useMemo, useState } from "react";
 import type { CycleStage, LeverageCycle as Cycle } from "../../lib/types";
 import { fixed, signed } from "../../lib/format";
+import { hoverIndex } from "../../lib/hoverIndex";
 
 const STAGE: Record<CycleStage, { label: string; color: string; chip: string }> = {
   none: { label: "未进入出清", color: "transparent", chip: "bg-sunken text-ink-mute" },
@@ -157,7 +158,7 @@ function Dual({ dates, a, b, stage }: { dates: string[]; a: (number | null)[]; b
       <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-[230px]" preserveAspectRatio="none"
         onMouseMove={(e) => {
           const r = (e.currentTarget as SVGSVGElement).getBoundingClientRect();
-          setHover(Math.max(0, Math.min(n - 1, Math.round(((e.clientX - r.left) / r.width) * (n - 1)))));
+          setHover(hoverIndex(e.clientX, r, n));
         }}
         onMouseLeave={() => setHover(null)}>
         {runs.map((r) => (

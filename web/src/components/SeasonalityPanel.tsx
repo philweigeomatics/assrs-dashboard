@@ -19,6 +19,7 @@ import {
   MONTHS, MONTH_SLOTS, cellFill, cellInk, slotLabel, valueAt, weekOf, weeklyPath,
   yearColour, type Point,
 } from "../lib/season";
+import { hoverIndex } from "../lib/hoverIndex";
 
 type Grain = "d" | "w";
 type Basis = "abs" | "excess";
@@ -223,7 +224,7 @@ function Overlay({ d, b, paths, avg, all, full, hidden, setHidden }: {
   function move(e: React.MouseEvent) {
     const r = box.current?.getBoundingClientRect();
     if (!r) return;
-    setHover(Math.max(0, Math.min(365, Math.round(((e.clientX - r.left) / r.width) * 365))));
+    setHover(hoverIndex(e.clientX, r, 366));
   }
 
   const tip = hover == null ? null : [

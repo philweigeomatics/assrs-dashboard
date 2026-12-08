@@ -25,6 +25,7 @@ import {
   LEG_COLOURS, MAX_LEGS, MAX_PER_LEG, addLeg, addToLeg, emptyChain, moveLeg, problem,
   removeLeg, removeTicker, renameLeg, toRequest, type Chain,
 } from "../lib/chain";
+import { hoverIndex } from "../lib/hoverIndex";
 
 const LOOKBACKS = [{ v: 252, label: "1年" }, { v: 504, label: "2年" }, { v: 756, label: "3年" }];
 const KS = [1.5, 2, 2.5];
@@ -533,7 +534,7 @@ function LegChart({ d, mask, up, down }: { d: ChainResult; mask: boolean[]; up: 
       <div ref={box} className="relative h-[240px]"
         onMouseMove={(e) => {
           const r = box.current?.getBoundingClientRect();
-          if (r) setHover(Math.max(0, Math.min(n - 1, Math.round(((e.clientX - r.left) / r.width) * (n - 1)))));
+          if (r) setHover(hoverIndex(e.clientX, r, n));
         }} onMouseLeave={() => setHover(null)}>
         <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="absolute inset-0 w-full h-full" role="img"
           aria-label="各环节累计涨跌，橙色为背离期">

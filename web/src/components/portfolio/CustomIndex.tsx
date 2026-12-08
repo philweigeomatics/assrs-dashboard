@@ -33,6 +33,7 @@ import { usePersistentState } from "../../lib/usePersistentState";
 import { fixed, moveClass, signed } from "../../lib/format";
 import { liveFor, useIndexLive, type LiveRead } from "../../lib/indexLive";
 import { MA_LINES, movingAverage, type MaN } from "../../lib/movingAverage";
+import { hoverIndex } from "../../lib/hoverIndex";
 
 const MARKETS = [{ v: "CN", label: "A 股" }, { v: "US", label: "美股" }] as const;
 const WINDOWS: { v: IndexWindow; label: string }[] = [
@@ -653,7 +654,7 @@ function LevelChart({ d, lv, mas, log, overlay }: {
   const lineColor = overlay ? "var(--color-ink)" : up === red ? "var(--color-up)" : "var(--color-down)";
   const onMove = (e: React.MouseEvent) => {
     const rc = box.current?.getBoundingClientRect();
-    if (rc) setHover(Math.max(0, Math.min(n - 1, Math.round(((e.clientX - rc.left) / rc.width) * (n - 1)))));
+    if (rc) setHover(hoverIndex(e.clientX, rc, n));
   };
   const ticks = [hi, log ? Math.sqrt(hi * lo) : (hi + lo) / 2, lo];
 

@@ -25,6 +25,7 @@ import { api } from "../../lib/api";
 import type { BoardMarket, EtfRow, MineBoard, UsEtfBoard, UsEtfDetail } from "../../lib/types";
 import { fixed, moveClass, signed } from "../../lib/format";
 import { usePersistentState } from "../../lib/usePersistentState";
+import { hoverIndex } from "../../lib/hoverIndex";
 
 const MINE = "我的指数";
 
@@ -352,7 +353,7 @@ function useHover(n: number) {
   const [hover, setHover] = useState<number | null>(null);
   const onMove = (e: React.MouseEvent) => {
     const rc = box.current?.getBoundingClientRect();
-    if (rc) setHover(Math.max(0, Math.min(n - 1, Math.round(((e.clientX - rc.left) / rc.width) * (n - 1)))));
+    if (rc) setHover(hoverIndex(e.clientX, rc, n));
   };
   return { box, hover, onMove, clear: () => setHover(null) };
 }

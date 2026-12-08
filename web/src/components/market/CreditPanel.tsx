@@ -12,6 +12,7 @@
 import { useState, type ReactNode } from "react";
 import type { CreditBoard, CreditLevel, Weekly } from "../../lib/types";
 import { fixed, signed } from "../../lib/format";
+import { hoverIndex } from "../../lib/hoverIndex";
 
 const LEVEL: Record<CreditLevel, string> = {
   calm: "bg-sunken text-ink-dim",
@@ -179,7 +180,7 @@ function Mini({ title, unit, w, nd, sub, what, lines = [], tall = false }: {
       <svg viewBox={`0 0 ${W} ${H}`} className="w-full" style={{ height: H }} preserveAspectRatio="none"
         onMouseMove={(e) => {
           const r = (e.currentTarget as SVGSVGElement).getBoundingClientRect();
-          setHover(Math.max(0, Math.min(n - 1, Math.round(((e.clientX - r.left) / r.width) * (n - 1)))));
+          setHover(hoverIndex(e.clientX, r, n));
         }}
         onMouseLeave={() => setHover(null)}>
         {lines.filter((l): l is number => l != null).map((l, i) => (

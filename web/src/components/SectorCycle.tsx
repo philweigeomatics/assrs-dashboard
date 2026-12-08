@@ -22,6 +22,7 @@ import { usePersistentState } from "../lib/usePersistentState";
 import {
   PHASE_CLASS, PHASE_HINT, PHASE_LABEL, PHASE_ORDER, livePairs, progress, sparkPath,
 } from "../lib/cycle";
+import { hoverIndex } from "../lib/hoverIndex";
 
 type Basis = "abs" | "rel";
 const A_COL = "#0062cc";
@@ -337,7 +338,7 @@ function PairChart({ d }: { d: CyclePairDetail }) {
           ))}
         </div>
         <div ref={box} className="relative flex-1 min-w-0 h-[230px]"
-          onMouseMove={(e) => { const r = box.current?.getBoundingClientRect(); if (r) setHover(Math.max(0, Math.min(n - 1, Math.round(((e.clientX - r.left) / r.width) * (n - 1))))); }}
+          onMouseMove={(e) => { const r = box.current?.getBoundingClientRect(); if (r) setHover(hoverIndex(e.clientX, r, n)); }}
           onMouseLeave={() => setHover(null)}>
           <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="absolute inset-0 w-full h-full" role="img"
             aria-label={`${d.a} 与 ${d.b} 的偏离均线走势，阴影为一上一下的时段`}>
